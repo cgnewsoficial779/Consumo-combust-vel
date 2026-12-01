@@ -87,26 +87,6 @@
     border-color: #38bdf8;
   }
 
-  .btn-calc {
-    width: 100%;
-    padding: 15px;
-    margin-top: 6px;
-    border-radius: 12px;
-    border: none;
-    background-color: #38bdf8;
-    color: #0f172a;
-    font-size: 1.05rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    cursor: pointer;
-  }
-
-  .btn-calc:active {
-    background-color: #0284c7;
-    color: #ffffff;
-  }
-
   .result-box {
     margin-top: 18px;
     background: linear-gradient(135deg, #065f46 0%, #047857 100%);
@@ -178,26 +158,24 @@
 <div class="app-container">
   <div class="header">
     <h1>🚌 Consumo Ônibus</h1>
-    <span class="badge">Direto</span>
+    <span class="badge">Automático</span>
   </div>
 
   <div class="field-group">
     <label for="kmInicio">1. Km Início</label>
-    <input type="text" id="kmInicio" inputmode="decimal" placeholder="Ex: 86358">
+    <input type="text" id="kmInicio" inputmode="decimal" enterkeyhint="next" placeholder="Ex: 86358">
   </div>
 
   <div class="field-group">
     <label for="kmFinal">2. Km Final</label>
-    <input type="text" id="kmFinal" inputmode="decimal" placeholder="Ex: 86790">
+    <input type="text" id="kmFinal" inputmode="decimal" enterkeyhint="done" placeholder="Ex: 86790">
     <div id="erroKm" class="error-msg">O Km Final deve ser maior que o Km Início.</div>
   </div>
 
   <div class="field-group">
     <label for="mediaKmL">3. Média (Km por Litro)</label>
-    <input type="text" id="mediaKmL" inputmode="decimal" value="3,5" placeholder="Ex: 3,5">
+    <input type="text" id="mediaKmL" inputmode="decimal" enterkeyhint="done" value="3,5" placeholder="Ex: 3,5">
   </div>
-
-  <button type="button" class="btn-calc" id="btnCalcular">Calcular Consumo</button>
 
   <div class="result-box">
     <div class="result-label">Litros Consumidos</div>
@@ -212,20 +190,103 @@
 </div>
 
 <script>
-  function lerNumero(texto) {
-    if (!texto) return NaN;
-    var limpo = String(texto).replace(/[^0-9.,]/g, '').replace(',', '.');
-    return parseFloat(limpo);
-  }
-
-  function formatar(valor, decimais) {
-    return valor.toFixed(decimais).replace('.', ',');
-  }
-
-  function calcular() {
-    var kmIni = lerNumero(document.getElementById('kmInicio').value);
-    var kmFim = lerNumero(document.getElementById('kmFinal').value);
-    var media = lerNumero(document.getElementById('mediaKmL').value);
-
+  (function() {
+    var elIni = document.getElementById('kmInicio');
+    var elFim = document.getElementById('kmFinal');
+    var elMed = document.getElementById('mediaKmL');
     var erroEl = document.getElementById('erroKm');
-    var resEl
+    var resEl = document.getElementById('resultadoLitros');
+    var rodEl = document.getElementById('kmRodadosTexto');
+
+    function lerNumero(texto) {
+      if (texto === null || texto === undefined) return NaN;
+      var s = String(texto).trim().replace(/[^0-9.,-]/g, '');
+      if (!s) return NaN;
+      if (s.indexOf(',') > -1 && s.indexOf('.') > -1) {
+        s = s.replace(/\./g, '').replace(',', '.');
+      } else {
+        s = s.replace(',', '.');
+      }
+      var n = parseFloat(s);
+      return isFinite(n) ? n : NaN;
+    }
+
+    function formatar(valor, decimais) {
+      return Number(valor).toFixed(decimais).replace('.', ',');
+    }
+
+    function atualizarCalculo() {
+      var kmIni = lerNumero(elIni.value);
+      var kmFim = lerNumero(elFim.value);
+      var media = lerNumero(elMed.value);
+
+      if (!isNaN(kmIni) && !isNaN(kmFim) && kmFim < kmIni) {
+        erroEl.style.display = 'block';
+        resEl.textContent = '0,00 L';
+        rodEl.textContent = 'Km rodados: 0 km';
+        return;
+      } else {
+        erroEl.style.display = 'none';
+      }
+
+      if (!isNaN(kmIni) && !isNaN(kmFim) && !isNaN(media) && media > 0 && kmFim >= kmIni) {
+        var kmRodados = kmFim - kmIni;
+        var litros = kmRodados / media;
+        resEl.textContent = formatar(litros, 2) + ' L';
+        rodEl.textContent = 'Km rodados: ' + formatar(kmRodados, 1) + ' km';
+      } else {
+        resEl.textContent = '0,00 L';
+        rodEl.textContent = 'Km rodados: 0 km';
+      }
+    }
+
+    var ultimoSnapshot = '';
+    setInterval(function() {
+      var atual = (elIni.value || '') + '|' + (elFim.value || '') + '|' + (elMed.value || '');
+      if (atual !== ultimoSnapshot) {
+        ultimoSnapshot = atual;
+        atualizarCalculo();
+      }
+    }, 120);
+
+    var inputs = [elIni, elFim, elMed];
+    for (var i = 0; i < inputs.length; i++) {
+      inputs[i].addEventListener('input', atualizarCalculo, false);
+      inputs[i].addEventListener('change', atualizarCalculo, false);
+      inputs[i].addEventListener('keyup', atualizarCalculo, false);
+      inputs[i].addEventListener('keydown', function() {
+        setTimeout(atualizarCalculo, 10);
+      }, false);
+      inputs[i].addEventListener('blur', atualizarCalculo, false);
+    }
+
+    document.getElementById('btnLimpar').addEventListener('click', function() {
+      elIni.value = '';
+      elFim.value = '';
+      ultimoSnapshot = '';
+      atualizarCalculo();
+      elIni.focus();
+    }, false);
+
+    document.getElementById('btnCopiar').addEventListener('click', function() {
+      var kmIniTxt = elIni.value || '0';
+      var kmFimTxt = elFim.value || '0';
+      var medTxt = elMed.value || '0';
+      var litrosTxt = resEl.textContent;
+      var rodTxt = rodEl.textContent;
+      var texto = 'Ônibus - Km Início: ' + kmIniTxt + ' | Km Final: ' + kmFimTxt + ' (' + rodTxt + ') | Média: ' + medTxt + ' km/L | Consumo: ' + litrosTxt;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).catch(function() {});
+      }
+      var btn = document.getElementById('btnCopiar');
+      btn.textContent = 'Copiado!';
+      setTimeout(function() { btn.textContent = 'Copiar Resultado'; }, 1500);
+    }, false);
+
+    atualizarCalculo();
+  })();
+</script>
+
+</body>
+</html>
